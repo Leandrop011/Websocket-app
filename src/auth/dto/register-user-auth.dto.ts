@@ -30,7 +30,7 @@ export class RegisterUserAuthDTO {
     )
     public password!: string;
     
-    // * CAMPO FULLANME)
+    // * CAMPO FULLANME
     @IsString()
     @IsNotEmpty()
     @MinLength(1)

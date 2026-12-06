@@ -16,10 +16,18 @@ A Node.js application built with **NestJS** whose goal is to show how **WebSocke
 
 ## How it works
 
-The application currently handles **user authentication**. Both endpoints generate a JWT signed with the secret defined in the environment variables:
+The application currently handles **user authentication** and **role-based authorization** with JWT:
 
 - **Register**: saves a new user in the database and returns a JWT.
 - **Login**: checks the user's email and password and returns a new JWT.
+- **Check status**: verifies the JWT sent as a Bearer token and returns the user's data along with a renewed JWT.
+
+### Authentication and authorization
+
+Protected routes use a custom decorator that can work in two ways:
+
+- **Without roles**: it only authenticates the user by validating the JWT.
+- **With roles**: after authenticating the user, it checks that the user has at least one of the roles the route requires. If not, the request is rejected.
 
 ### User entity
 
@@ -59,6 +67,23 @@ Copy the `.env.template` file, rename the copy to `.env` and fill it in by follo
 cp .env.template .env
 ```
 
+| Variable         | Description                              |
+|------------------|------------------------------------------|
+| `DB_PASSWORD`    | PostgreSQL password                      |
+| `DB_NAME`        | Database name                            |
+| `DB_HOST`        | Database host (`localhost` by default)   |
+| `DB_PORT`        | Database port                            |
+| `DB_USERNAME`    | PostgreSQL user                          |
+| `PORT`           | Port where the app runs (`3000`)         |
+| `JWT_SECRET`     | Secret used to sign the JWT              |
+| `JWT_EXPIRES_IN` | JWT expiration time (for example `2h`)   |
+
+To generate a secure `JWT_SECRET`:
+
+```bash
+node -e "console.log(require('crypto').randomBytes(64).toString('hex'))"
+```
+
 ### 3. Start the database
 
 The project includes a `docker-compose.yaml` file that runs PostgreSQL:
@@ -86,6 +111,7 @@ Base URL: `http://localhost:3000/api`
 |--------|----------------------|------------------------------------|------|
 | POST   | `/api/auth/register` | Register a new user, returns a JWT | No   |
 | POST   | `/api/auth/login`    | Log in, returns a new JWT          | No   |
+| GET    | `/api/auth/check-status` | Verifies the JWT and returns the user's data with a renewed JWT | Bearer token |
 
 ## Author
 

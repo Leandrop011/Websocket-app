@@ -1,7 +1,10 @@
-import { Controller, Post, Body } from '@nestjs/common';
+import { Controller, Post, Body, Get } from '@nestjs/common';
 
 import { AuthService } from './auth.service';
+import { User } from './entities/user.entity';
+import { Auth, GetUser } from './decorators/index';
 import { RegisterUserAuthDTO, LoginUserAuthDTO } from './dto/index';
+import { ValidRolesEnum } from './interfaces/index';
 
 @Controller('auth')
 export class AuthController {
@@ -17,5 +20,14 @@ export class AuthController {
   @Post('login')
   loginUser(@Body() loginUserAuthDTO: LoginUserAuthDTO) {
     return this.authService.loginUser(loginUserAuthDTO);
+  }
+
+  // * ENDPOINT QUE VEIRFICA Y RENUEVA UN JWT
+  // * ( TIENE UN DECORADOR AUTH QUE PUEDE SOLO AUTHENTICAR UN USER
+  // * O TAMBIEN IMPLEMENTAR AUTHORIZATION A ESTA RUTA CON ROLES QUE ENVIEMOS )
+  @Get('check-status')
+  @Auth(ValidRolesEnum.admin)
+  checkAuthStatus(@GetUser() user: User) {
+    return this.authService.checkAuthStatus(user);
   }
 }
