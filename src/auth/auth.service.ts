@@ -14,6 +14,8 @@ import * as bcrypt from 'bcrypt';
 
 import { RegisterUserAuthDTO, LoginUserAuthDTO } from './dto/index';
 import { User } from './entities/user.entity';
+import { JwtPayloadInterface } from './interfaces/jwt-payload.interface';
+import { JwtService } from '@nestjs/jwt';
 
 @Injectable()
 export class AuthService {
@@ -24,6 +26,8 @@ export class AuthService {
   constructor(
     @InjectRepository(User)
     private readonly userRepository: Repository<User>,
+
+    private readonly jwtService: JwtService
   ) {}
 
   // * METODO PARA REGISTRAR UN NUEVO USER
@@ -47,6 +51,7 @@ export class AuthService {
         fullName: user.fullName,
         isActiver: user.isActive,
         roles: user.roles,
+        jwt: this.getJWTByPayload({id: user.id})
       };
     } catch (error: any) {
       this.handleExceptions(error);
@@ -79,10 +84,16 @@ export class AuthService {
         id: user.id,
         email: user.email,
         fullName: user.fullName,
+        jwt: this.getJWTByPayload({id: user.id})
       };
     } catch (error: any) {
       this.handleExceptions(error);
     }
+  }
+
+  // * METODO PARA GENERAR UN JWT BY PAYLOAD (USANDO EL SERVICIO DEL JWT)
+  private getJWTByPayload( payload: JwtPayloadInterface ){
+    return this.jwtService.sign( payload );
   }
 
   // * METODO PARA VERIFICAR QUE UNA PASSWORD PLANA, SEA CORRECTA CON EL HASH QUE ESTA GUARDADO

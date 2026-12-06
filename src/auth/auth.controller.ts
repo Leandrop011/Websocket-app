@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Post, Body } from '@nestjs/common';
+
 import { AuthService } from './auth.service';
 import { RegisterUserAuthDTO, LoginUserAuthDTO } from './dto/index';
 
@@ -11,11 +12,10 @@ export class AuthController {
   registerUser(@Body() registerUserAuthDTO: RegisterUserAuthDTO) {
     return this.authService.registerUser(registerUserAuthDTO);
   }
-  
+
   // * ENDPOINT TO LOGGING AN USER
   @Post('login')
   loginUser(@Body() loginUserAuthDTO: LoginUserAuthDTO) {
     return this.authService.loginUser(loginUserAuthDTO);
   }
-
 }
