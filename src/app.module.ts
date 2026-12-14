@@ -3,6 +3,7 @@ import { ConfigModule } from '@nestjs/config';
 import { TypeOrmModule } from '@nestjs/typeorm';
 
 import { AuthModule } from './auth/auth.module';
+import { MesssagingWsModule } from './messsaging-ws/messsaging-ws.module';
 
 @Module({
   imports: [
@@ -20,6 +21,9 @@ import { AuthModule } from './auth/auth.module';
       autoLoadEntities: true, // ? carga automatica de las entidades
       synchronize: true, // ? refresh en bd si cambia algo en dev
     }),
+
+    MesssagingWsModule,
+
   ],
   controllers: [],
   providers: [],

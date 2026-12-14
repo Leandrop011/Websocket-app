@@ -26,7 +26,7 @@ export class AuthController {
   // * ( TIENE UN DECORADOR AUTH QUE PUEDE SOLO AUTHENTICAR UN USER
   // * O TAMBIEN IMPLEMENTAR AUTHORIZATION A ESTA RUTA CON ROLES QUE ENVIEMOS )
   @Get('check-status')
-  @Auth(ValidRolesEnum.admin)
+  @Auth(/*ValidRolesEnum.admin*/)
   checkAuthStatus(@GetUser() user: User) {
     return this.authService.checkAuthStatus(user);
   }
