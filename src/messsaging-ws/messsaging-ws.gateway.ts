@@ -9,6 +9,8 @@ import { MesssagingWsService } from './messsaging-ws.service';
 import { Socket } from 'socket.io';
 import { Server } from 'http';
 import { NewMessageDTO } from './dtos/new-message.dto';
+import { JwtService } from '@nestjs/jwt';
+import { JwtPayloadInterface } from '../auth/interfaces';
 
 // ! EL GATEWAY ES COMO EL CONTROLADOR DE UNA API REST
 
@@ -25,12 +27,35 @@ export class MesssagingWsGateway
   // * pripiedad server(nos ayuda a emitir valores o escuhar)
   @WebSocketServer() wss!: Server;
 
-  constructor(private readonly messsagingWsService: MesssagingWsService) {}
+  constructor(
+    private readonly messsagingWsService: MesssagingWsService,
+    private readonly jwtService: JwtService,
+  ) {}
 
   // * METODO QUE SE EJECUTA CUANDO UN CLIENTE SE CONECTA
-  handleConnection(client: Socket) {
-    // * REGISTRO DE UN NUEVO CLIENTE
-    this.messsagingWsService.registerClient(client);
+  async handleConnection(client: Socket) {
+
+    // * Obtener el token que viene en los headers(lo manda el client)
+    const token = client.handshake.headers.authentication as string;
+    // * variable que nos ayudara a guardar el payload
+    let payload: JwtPayloadInterface;
+    try {
+      // ! USAMOS EL JWTSERVICE PARA VERIFICAR EL TOKEN QUE 
+      // ! NOS MANDA EL CLIENT PARA SU CONEXION
+
+      // * obtenemos el payload, con el metodo del jwt service 
+      // * verify, que lo que hace es verificar un jwt, y devuelve 
+      // * el payload o un error
+      payload = this.jwtService.verify(token);
+      // * REGISTRO DE UN NUEVO CLIENTE
+      await this.messsagingWsService.registerClient(client, payload.id);
+
+    } catch (error: any) {
+      // * si llega a un error, lo que se hace es: 
+      // * - se desconecta al usuario y sale de la conexion
+      client.disconnect();
+      return;
+    }
     
     // * METODO QUE EMITE LA LIST DE LOS CLIENTES CONECTADOS (IDS)
     this.wss.emit('clients-updated', this.messsagingWsService.getConnectedClients())
@@ -63,8 +88,10 @@ export class MesssagingWsGateway
     // ! emitir a todos el evento 'message-from-server', con ese objeto
     // ! como content
     this.wss.emit(
-      'message-from-server', 
-      { fullName: 'Soy yo', message: payload.message }
+      `message-from-server`, { 
+        fullName: `${this.messsagingWsService.getUserFullNameBySocketId(client.id)}`, 
+        message: payload.message 
+      }
     );
 
   }

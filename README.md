@@ -22,20 +22,47 @@ A Node.js application built with **NestJS** whose goal is to show how **WebSocke
 The application currently handles:
 
 - **Real-time communication** with WebSockets through a NestJS gateway.
+- **Authenticated WebSocket connections**: each socket is linked to the user its JWT belongs to.
+- **Single active connection per user**: a new connection replaces the previous one.
 - **User authentication** and **role-based authorization** with JWT.
 
 ### WebSockets
 
 The server exposes a WebSocket gateway with Socket.IO. The gateway works like a REST controller, but instead of HTTP routes it listens for events sent by the clients.
 
+- **Authenticated connections:** the client sends its JWT when connecting, and the server uses it to find the user the connection belongs to.
+- **Single connection per user:** if the user already has an active connection, the server disconnects it before registering the new one.
 - **Connected clients:** every time a client connects or disconnects, the server updates its list of connected clients and sends it to everyone.
-- **Messages:** when a client sends a message, the server receives it and emits it to the connected clients.
+- **Messages:** when a client sends a message, the server gets the full name of the user linked to that socket and emits it with the message to the connected clients.
+
+#### Connection flow
+
+The client does not connect as soon as the page loads. The connection starts only when the user provides a JWT:
+
+1. The user enters the JWT in an input on the client and presses the connect button.
+2. The client opens the connection and sends the JWT.
+3. The server validates the JWT. If it is not valid, the connection is not registered.
+4. The server finds the user the JWT belongs to and validates it.
+5. The server checks if that user already has an active connection. If so, it disconnects the old one.
+6. The new connection is registered with its socket and its user.
+7. The updated list of connected clients is sent to everyone.
+
+Each connected client is stored in memory by its socket id:
+
+```typescript
+export interface ConnectedClients {
+  [id: string]: {
+    socket: Socket;
+    user: User;
+  };
+}
+```
 
 #### Events the server listens to
 
 | Event | Payload | Description |
 | --- | --- | --- |
-| `connection` | | A client connects. It is added to the list of connected clients |
+| `connection` | JWT sent in the handshake | A client connects. Its JWT is validated, any previous connection of the same user is closed, and it is added to the list of connected clients |
 | `disconnect` | | A client disconnects. It is removed from the list of connected clients |
 | `message-from-client` | `{ id: string, message: string }` | A client sends a message to the server |
 
@@ -44,24 +71,57 @@ The server exposes a WebSocket gateway with Socket.IO. The gateway works like a 
 | Event | Payload | Description |
 | --- | --- | --- |
 | `clients-updated` | `string[]` | Updated list of connected clients' ids |
-| `message-from-server` | `{ fullName: string, message: string }` | Message sent to the connected clients |
+| `message-from-server` | `{ fullName: string, message: string }` | Message sent to the connected clients, with the full name of the user who sent it |
 
 #### Connecting from a client
 
+A valid JWT is required. Get one from the register or login endpoint.
+
 ```typescript
-import { Manager } from 'socket.io-client';
+import { Manager, Socket } from 'socket.io-client';
 
-const manager = new Manager('http://localhost:3000/socket.io/socket.io.js');
-const socket = manager.socket('/');
+// Global, so every function always uses the current socket
+let socket: Socket;
 
-socket.on('clients-updated', (clients: string[]) => {
-  console.log(clients);
+const connectToServer = (token: string) => {
+  const manager = new Manager('http://localhost:3000/socket.io/socket.io.js', {
+    extraHeaders: {
+      authentication: token, // JWT from register or login
+    },
+  });
+
+  // Remove the listeners of the previous socket, if there is one
+  socket?.removeAllListeners();
+
+  socket = manager.socket('/');
+  addListeners();
+};
+
+const addListeners = () => {
+  socket.on('clients-updated', (clients: string[]) => {
+    console.log(clients);
+  });
+
+  socket.on('connect', () => {
+    socket.emit('message-from-client', { id: 'YO!', message: 'Hello' });
+  });
+};
+
+// Connect only when the user enters the JWT and presses the button
+const jwtInput = document.querySelector<HTMLInputElement>('#jwt-token')!;
+const connectButton = document.querySelector<HTMLButtonElement>('#btn-connect')!;
+
+connectButton.addEventListener('click', () => {
+  const token = jwtInput.value.trim();
+  if (!token) return;
+
+  connectToServer(token);
 });
-
-socket.emit('message-from-client', { id: 'YO!', message: 'Hello' });
 ```
 
 ### Authentication and authorization
+
+The same JWT is used for the protected REST routes and for the WebSocket connections.
 
 - **Register**: saves a new user in the database and returns a JWT.
 - **Login**: checks the user's email and password and returns a new JWT.
@@ -90,7 +150,7 @@ Users are stored in PostgreSQL with the following fields:
 - [Socket.IO](https://socket.io/) for WebSockets
 - [PostgreSQL](https://www.postgresql.org/) as the database
 - [Docker Compose](https://docs.docker.com/compose/) to run the database
-- JSON Web Tokens (JWT) for authentication
+- JSON Web Tokens (JWT) for REST and WebSocket authentication
 - [Yarn](https://yarnpkg.com/) as the package manager
 
 ## Getting started
@@ -159,12 +219,7 @@ Base URL: `http://localhost:3000/api`
 
 ## WebSocket server
 
-URL: `http://localhost:3000`, Socket.IO client path: `/socket.io/socket.io.js`
-
-## Roadmap
-
-- Authenticate WebSocket connections with JWT
-- Show the user's full name in messages instead of the socket id
+URL: `http://localhost:3000`, Socket.IO client path: `/socket.io/socket.io.js`, Auth: JWT sent when connecting
 
 ## Author
 
